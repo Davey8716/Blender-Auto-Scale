@@ -9,6 +9,7 @@ If you often scale objects in Object Mode and then have to press `Ctrl + A > Sca
 - Apply scale to selected mesh objects with one button.
 - Optional `Auto Apply Scale` toggle.
 - Automatically applies scale after Object Mode scaling settles.
+- Pauses automatic applying in Blender's `Animation` workspace so transform keyframes can be created normally.
 - Keeps the object's visible size unchanged.
 - Ignores Edit Mode scaling.
 - Ignores cameras, lights, curves, and other non-mesh objects.
@@ -57,6 +58,7 @@ The object does not visually shrink or grow when the scale is applied.
 - This add-on is meant for mesh objects.
 - It only works in Object Mode.
 - It does not apply location or rotation.
+- Automatic applying is paused while the active workspace is named `Animation`.
 - The toggle is saved with the current `.blend` file, not globally across all Blender files.
 
 ## Compatibility

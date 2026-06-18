@@ -18,6 +18,7 @@ from mathutils import Matrix
 EPSILON = 0.000001
 SCALE_SETTLE_SECONDS = 0.15
 TIMER_INTERVAL_SECONDS = 0.1
+AUTO_APPLY_BLOCKED_WORKSPACES = {"Animation"}
 _is_applying_scale = False
 _auto_timer_registered = False
 _tracked_object_scales = {}
@@ -33,6 +34,11 @@ def _scale_values(obj):
 
 def _scale_values_match(left, right):
     return all(abs(a - b) <= EPSILON for a, b in zip(left, right))
+
+
+def _is_auto_apply_blocked_workspace(context):
+    workspace = getattr(context, "workspace", None)
+    return bool(workspace and workspace.name in AUTO_APPLY_BLOCKED_WORKSPACES)
 
 
 def _selected_mesh_objects(context):
@@ -140,7 +146,8 @@ def _auto_apply_scale_handler(_scene, _depsgraph):
     if not scene or not scene.autoscale_auto_apply_enabled:
         return
 
-    if context.mode != "OBJECT":
+    if context.mode != "OBJECT" or _is_auto_apply_blocked_workspace(context):
+        _tracked_object_scales.clear()
         return
 
     selected_ids = {obj.as_pointer() for obj in _selected_mesh_objects(context)}
@@ -162,6 +169,7 @@ def _auto_apply_scale_timer():
         or not scene
         or not scene.autoscale_auto_apply_enabled
         or context.mode != "OBJECT"
+        or _is_auto_apply_blocked_workspace(context)
     ):
         _tracked_object_scales.clear()
         return TIMER_INTERVAL_SECONDS
