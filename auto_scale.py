@@ -1,9 +1,9 @@
 bl_info = {
-    "name": "Auto Scale",
+    "name": "Multi - Tool",
     "author": "Davey8716",
     "version": (0, 1, 0),
     "blender": (4, 0, 0),
-    "location": "View3D > Sidebar > Auto Scale",
+    "location": "View3D > Sidebar > Multi Tool",
     "description": "Apply object scale to selected mesh objects manually or automatically.",
     "category": "Object",
 }
@@ -90,7 +90,7 @@ def apply_scale_to_selected_meshes(context):
 
 class AUTOSCALE_OT_apply_selected_scale(bpy.types.Operator):
     bl_idname = "object.autoscale_apply_selected_scale"
-    bl_label = "Apply Scale Now"
+    bl_label = "Auto Apply Scale"
     bl_description = "Apply scale to selected mesh objects while preserving their visible size"
     bl_options = {"REGISTER", "UNDO"}
 
@@ -114,11 +114,11 @@ class AUTOSCALE_OT_apply_selected_scale(bpy.types.Operator):
 
 
 class AUTOSCALE_PT_object_mode_panel(bpy.types.Panel):
-    bl_label = "Auto Scale"
+    bl_label = "Multi - Tool"
     bl_idname = "AUTOSCALE_PT_object_mode_panel"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "Auto Scale"
+    bl_category = "Multi Tool"
     bl_context = "objectmode"
 
     def draw(self, context):
@@ -128,7 +128,7 @@ class AUTOSCALE_PT_object_mode_panel(bpy.types.Panel):
         layout.prop(scene, "autoscale_auto_apply_enabled", text="Auto Apply Scale")
         layout.operator(
             AUTOSCALE_OT_apply_selected_scale.bl_idname,
-            text="Apply Scale Now",
+            text="Auto Apply Scale",
             icon="CHECKMARK",
         )
 
