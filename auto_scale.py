@@ -8,11 +8,13 @@ bl_info = {
     "category": "Object",
 }
 
+import bmesh
 import bpy
 import time
+from math import atan2
 from bpy.app.handlers import persistent
 from bpy.props import BoolProperty
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 
 EPSILON = 0.000001
@@ -88,6 +90,108 @@ def apply_scale_to_selected_meshes(context):
     return apply_scale_to_meshes(_selected_mesh_objects(context))
 
 
+def _edit_mesh_bmesh(context):
+    obj = context.active_object
+    if not obj or obj.type != "MESH" or context.mode != "EDIT_MESH":
+        return None
+
+    return bmesh.from_edit_mesh(obj.data)
+
+
+def _selected_edit_mesh_vertices(context):
+    bm = _edit_mesh_bmesh(context)
+    if bm is None:
+        return []
+
+    return [vert for vert in bm.verts if vert.select]
+
+
+def _selected_edit_mesh_vertex_count(context):
+    try:
+        return len(_selected_edit_mesh_vertices(context))
+    except ReferenceError:
+        return 0
+
+
+def _edge_exists_between(first_vert, second_vert):
+    return any(edge.other_vert(first_vert) == second_vert for edge in first_vert.link_edges)
+
+
+def _selected_vertices_center(vertices):
+    center = Vector((0.0, 0.0, 0.0))
+    for vert in vertices:
+        center += vert.co
+
+    return center / len(vertices)
+
+
+def _selected_vertices_normal(vertices):
+    normal = Vector((0.0, 0.0, 0.0))
+    seen_faces = set()
+
+    for vert in vertices:
+        for face in vert.link_faces:
+            if face in seen_faces:
+                continue
+            seen_faces.add(face)
+            normal += face.normal
+
+    if normal.length <= EPSILON:
+        return Vector((0.0, 0.0, 1.0))
+
+    normal.normalize()
+    return normal
+
+
+def _sort_vertices_around_center(vertices):
+    center = _selected_vertices_center(vertices)
+    normal = _selected_vertices_normal(vertices)
+
+    reference = Vector((1.0, 0.0, 0.0))
+    if abs(normal.dot(reference)) > 0.9:
+        reference = Vector((0.0, 1.0, 0.0))
+
+    tangent = normal.cross(reference)
+    tangent.normalize()
+    bitangent = normal.cross(tangent)
+    bitangent.normalize()
+
+    return sorted(
+        vertices,
+        key=lambda vert: atan2(
+            (vert.co - center).dot(bitangent),
+            (vert.co - center).dot(tangent),
+        ),
+    )
+
+
+def connect_selected_vertices_as_loop(context):
+    obj = context.active_object
+    bm = _edit_mesh_bmesh(context)
+    if bm is None:
+        return None
+
+    vertices = [vert for vert in bm.verts if vert.select]
+    if len(vertices) < 3:
+        return 0
+
+    sorted_vertices = _sort_vertices_around_center(vertices)
+    created_edges = 0
+
+    for index, first_vert in enumerate(sorted_vertices):
+        second_vert = sorted_vertices[(index + 1) % len(sorted_vertices)]
+        if first_vert == second_vert or _edge_exists_between(first_vert, second_vert):
+            continue
+
+        bm.edges.new((first_vert, second_vert))
+        created_edges += 1
+
+    if created_edges:
+        bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=True)
+
+    return created_edges
+
+
 class AUTOSCALE_OT_apply_selected_scale(bpy.types.Operator):
     bl_idname = "object.autoscale_apply_selected_scale"
     bl_label = "Auto Apply Scale"
@@ -113,6 +217,39 @@ class AUTOSCALE_OT_apply_selected_scale(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class MULTITOOL_OT_connect_selected_vertices(bpy.types.Operator):
+    bl_idname = "mesh.multitool_connect_selected_vertices"
+    bl_label = "Multi Knife"
+    bl_description = "Connect selected vertices into a closed loop"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return (
+            context.mode == "EDIT_MESH"
+            and obj is not None
+            and obj.type == "MESH"
+            and _selected_edit_mesh_vertex_count(context) >= 3
+        )
+
+    def execute(self, context):
+        created_edges = connect_selected_vertices_as_loop(context)
+
+        if created_edges is None:
+            self.report({"WARNING"}, "Multi Knife requires an active mesh in Edit Mode")
+            return {"CANCELLED"}
+
+        if created_edges == 0:
+            self.report({"INFO"}, "Multi Knife found no missing edges to create")
+        elif created_edges == 1:
+            self.report({"INFO"}, "Multi Knife created 1 edge")
+        else:
+            self.report({"INFO"}, f"Multi Knife created {created_edges} edges")
+
+        return {"FINISHED"}
+
+
 class AUTOSCALE_PT_object_mode_panel(bpy.types.Panel):
     bl_label = "Multi - Tool"
     bl_idname = "AUTOSCALE_PT_object_mode_panel"
@@ -130,6 +267,28 @@ class AUTOSCALE_PT_object_mode_panel(bpy.types.Panel):
             AUTOSCALE_OT_apply_selected_scale.bl_idname,
             text="Auto Apply Scale",
             icon="CHECKMARK",
+        )
+
+
+class MULTITOOL_PT_edit_mesh_panel(bpy.types.Panel):
+    bl_label = "Multi - Tool"
+    bl_idname = "MULTITOOL_PT_edit_mesh_panel"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Multi Tool"
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return context.mode == "EDIT_MESH" and obj is not None and obj.type == "MESH"
+
+    def draw(self, _context):
+        layout = self.layout
+
+        layout.operator(
+            MULTITOOL_OT_connect_selected_vertices.bl_idname,
+            text="Multi Knife",
+            icon="MOD_BOOLEAN",
         )
 
 
@@ -215,7 +374,9 @@ def _auto_apply_scale_timer():
 
 classes = (
     AUTOSCALE_OT_apply_selected_scale,
+    MULTITOOL_OT_connect_selected_vertices,
     AUTOSCALE_PT_object_mode_panel,
+    MULTITOOL_PT_edit_mesh_panel,
 )
 
 
