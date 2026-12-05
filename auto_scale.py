@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Multi - Tool",
     "author": "Davey8716",
-    "version": (0, 1, 0),
+    "version": (0, 1, 1),
     "blender": (4, 0, 0),
     "location": "View3D > Sidebar > Multi Tool",
     "description": "Apply object scale to selected mesh objects manually or automatically.",
@@ -31,8 +31,15 @@ def _addon_preferences(context):
     return addon.preferences if addon else None
 
 
-def _save_auto_apply_preference(_self, _context):
+def _save_auto_apply_preferences():
     bpy.ops.wm.save_userpref()
+    return None
+
+
+def _save_auto_apply_preference(_self, _context):
+    # Save after Blender has finished handling the UI property update.
+    if not bpy.app.timers.is_registered(_save_auto_apply_preferences):
+        bpy.app.timers.register(_save_auto_apply_preferences, first_interval=0.1)
 
 
 class AUTOSCALE_AddonPreferences(bpy.types.AddonPreferences):
@@ -428,6 +435,9 @@ def unregister():
         bpy.app.timers.unregister(_auto_apply_scale_timer)
     _auto_timer_registered = False
     _tracked_object_scales.clear()
+
+    if bpy.app.timers.is_registered(_save_auto_apply_preferences):
+        bpy.app.timers.unregister(_save_auto_apply_preferences)
 
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
