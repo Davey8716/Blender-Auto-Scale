@@ -26,6 +26,29 @@ _auto_timer_registered = False
 _tracked_object_scales = {}
 
 
+def _addon_preferences(context):
+    addon = context.preferences.addons.get(__package__ or __name__)
+    return addon.preferences if addon else None
+
+
+def _save_auto_apply_preference(_self, _context):
+    bpy.ops.wm.save_userpref()
+
+
+class AUTOSCALE_AddonPreferences(bpy.types.AddonPreferences):
+    bl_idname = __package__ or __name__
+
+    autoscale_auto_apply_enabled: BoolProperty(
+        name="Auto Apply Scale",
+        description="Automatically apply object scale to selected mesh objects in Object Mode",
+        default=False,
+        update=_save_auto_apply_preference,
+    )
+
+    def draw(self, _context):
+        self.layout.prop(self, "autoscale_auto_apply_enabled")
+
+
 def _is_identity_scale(obj):
     return all(abs(value - 1.0) <= EPSILON for value in obj.scale)
 
@@ -260,9 +283,9 @@ class AUTOSCALE_PT_object_mode_panel(bpy.types.Panel):
 
     def draw(self, context):
         layout = self.layout
-        scene = context.scene
-
-        layout.prop(scene, "autoscale_auto_apply_enabled", text="Auto Apply Scale")
+        preferences = _addon_preferences(context)
+        if preferences:
+            layout.prop(preferences, "autoscale_auto_apply_enabled", text="Auto Apply Scale")
         layout.operator(
             AUTOSCALE_OT_apply_selected_scale.bl_idname,
             text="Auto Apply Scale",
@@ -300,9 +323,9 @@ def _auto_apply_scale_handler(_scene, _depsgraph):
         return
 
     context = bpy.context
-    scene = context.scene
+    preferences = _addon_preferences(context)
 
-    if not scene or not scene.autoscale_auto_apply_enabled:
+    if not preferences or not preferences.autoscale_auto_apply_enabled:
         return
 
     if context.mode != "OBJECT" or _is_auto_apply_blocked_workspace(context):
@@ -321,12 +344,12 @@ def _auto_apply_scale_timer():
     global _tracked_object_scales
 
     context = bpy.context
-    scene = context.scene
+    preferences = _addon_preferences(context)
 
     if (
         _is_applying_scale
-        or not scene
-        or not scene.autoscale_auto_apply_enabled
+        or not preferences
+        or not preferences.autoscale_auto_apply_enabled
         or context.mode != "OBJECT"
         or _is_auto_apply_blocked_workspace(context)
     ):
@@ -373,6 +396,7 @@ def _auto_apply_scale_timer():
 
 
 classes = (
+    AUTOSCALE_AddonPreferences,
     AUTOSCALE_OT_apply_selected_scale,
     MULTITOOL_OT_connect_selected_vertices,
     AUTOSCALE_PT_object_mode_panel,
@@ -385,12 +409,6 @@ def register():
 
     for cls in classes:
         bpy.utils.register_class(cls)
-
-    bpy.types.Scene.autoscale_auto_apply_enabled = BoolProperty(
-        name="Auto Apply Scale",
-        description="Automatically apply object scale to selected mesh objects in Object Mode",
-        default=False,
-    )
 
     if _auto_apply_scale_handler not in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.append(_auto_apply_scale_handler)
@@ -410,9 +428,6 @@ def unregister():
         bpy.app.timers.unregister(_auto_apply_scale_timer)
     _auto_timer_registered = False
     _tracked_object_scales.clear()
-
-    if hasattr(bpy.types.Scene, "autoscale_auto_apply_enabled"):
-        del bpy.types.Scene.autoscale_auto_apply_enabled
 
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

@@ -13,7 +13,7 @@ If you often scale objects in Object Mode and then have to press `Ctrl + A > Sca
 - Keeps the object's visible size unchanged.
 - Ignores Edit Mode scaling.
 - Ignores cameras, lights, curves, and other non-mesh objects.
-- Stores the toggle state per `.blend` scene.
+- Stores the toggle state in Blender's add-on preferences across files and restarts.
 
 ## Installation
 
@@ -59,7 +59,7 @@ The object does not visually shrink or grow when the scale is applied.
 - It only works in Object Mode.
 - It does not apply location or rotation.
 - Automatic applying is paused while the active workspace is named `Animation`.
-- The toggle is saved with the current `.blend` file, not globally across all Blender files.
+- Changing the toggle saves Blender's preferences so the setting persists across files and restarts.
 
 ## Compatibility
 
