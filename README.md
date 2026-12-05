@@ -1,6 +1,6 @@
 # Multi - Tool
 
-A Blender add-on for applying scale to mesh objects and connecting selected vertices.
+A Blender add-on for applying scale to mesh objects.
 
 If you often scale objects in Object Mode and then have to press `Ctrl + A > Scale`, this add-on removes that repeated step. The object keeps its visible size, but its scale values are baked back to `1, 1, 1`.
 
@@ -14,7 +14,6 @@ If you often scale objects in Object Mode and then have to press `Ctrl + A > Sca
 - Ignores Edit Mode scaling.
 - Ignores cameras, lights, curves, and other non-mesh objects.
 - Stores the toggle state in Blender's add-on preferences across files and restarts.
-- Connects at least three selected vertices into a closed loop with `Multi Knife` in Edit Mode.
 
 ## Installation
 
@@ -27,13 +26,12 @@ If you often scale objects in Object Mode and then have to press `Ctrl + A > Sca
 
 ## Usage
 
-Open the 3D Viewport sidebar with `N`, then go to the `Multi Tool` tab.
+Open the 3D Viewport sidebar with `N`, then go to the `Auto Scale` tab.
 
 Use:
 
 - In Object Mode, click the `Auto Apply Scale` button to apply scale to the currently selected mesh objects.
 - Enable the `Auto Apply Scale` toggle to automatically apply scale to selected mesh objects once their scale settles.
-- In mesh Edit Mode, select at least three vertices and click `Multi Knife` to connect them into a closed loop. The tool orders vertices around their center and creates any missing edges; existing edges are left intact. It creates edges between existing vertices and does not cut through faces.
 
 ## What It Does
 
@@ -57,8 +55,7 @@ The object does not visually shrink or grow when the scale is applied.
 
 ## Notes
 
-- This add-on is meant for mesh objects.
-- Scale controls work in Object Mode; Multi Knife works in mesh Edit Mode on the active object.
+- This add-on is meant for mesh objects and works in Object Mode.
 - It does not apply location or rotation.
 - Automatic applying is paused while the active workspace is named `Animation`.
 - Changing the toggle saves Blender's preferences so the setting persists across files and restarts.
